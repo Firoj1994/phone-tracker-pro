@@ -50,27 +50,139 @@ footer{text-align:center;color:#7b8497;font-size:12px;padding:25px 0}
 </section>
 <footer>Phone Tracker Pro · Starter PWA · v0.1</footer>
 </main>
-<script>
-const KEY='ptp-watchlist-v1';
-let items=JSON.parse(localStorage.getItem(KEY)||'[]');
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function render(){
- document.getElementById('count').textContent=items.length;
- document.getElementById('alerts').textContent='0';
- const el=document.getElementById('list');
- if(!items.length){el.innerHTML='<div class="muted">এখনও কোনো ফোন যোগ করা হয়নি।</div>';return;}
- el.innerHTML=items.map((x,i)=>`<div class="item"><div><b>${esc(x.name)}</b><div class="muted">${esc(x.site)} · লক্ষ্য: ${x.target?'₹'+esc(x.target):'নির্ধারণ করা হয়নি'}</div><a href="${esc(x.url)}" target="_blank" rel="noopener">পণ্যের পেজ খুলুন</a></div><button data-del="${i}" aria-label="Delete" style="border:0;background:#fee2e2;color:#991b1b;border-radius:9px;padding:8px 10px">মুছুন</button></div>`).join('');
- el.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{items.splice(Number(b.dataset.del),1);save();}));
+const API_BASE = "https://phone-tracker-api.firojakhter2015.workers.dev";
+ 
+let items = [];
+
+function getApiKey() {
+  let key = sessionStorage.getItem("phone_tracker_api_key");
+
+  if (!key) {
+    key = prompt("Enter your Phone Tracker API Key:");
+    if (!key) throw new Error("API Key is required");
+    sessionStorage.setItem("phone_tracker_api_key", key.trim());
+  }
+
+  return key;
 }
-function save(){localStorage.setItem(KEY,JSON.stringify(items));render();}
-document.getElementById('addForm').addEventListener('submit',e=>{
- e.preventDefault();
- const name=document.getElementById('name').value.trim(),url=document.getElementById('url').value.trim();
- if(!/^https:\/\//i.test(url)){alert('নিরাপত্তার জন্য https:// লিংক দিন।');return;}
- items.push({name,site:document.getElementById('site').value,url,target:document.getElementById('target').value||null});
- save();e.target.reset();
+
+async function api(path, options = {}) {
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": getApiKey(),
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      sessionStorage.removeItem("phone_tracker_api_key");
+    }
+    throw new Error(data.error || "API request failed: " + response.status);
+  }
+
+  return data;
+}
+
+function render() {
+  document.getElementById("count").textContent = items.length;
+  document.getElementById("alerts").textContent = "0";
+
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  if (!items.length) {
+    list.innerHTML =
+      '<div class="muted">এখনও কোনো ফোন যোগ করা হয়নি।</div>';
+    return;
+  }
+
+  items.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "item";
+
+    const info = document.createElement("div");
+    const name = document.createElement("b");
+    name.textContent = item.name;
+
+    const details = document.createElement("div");
+    details.className = "muted";
+    details.textContent =
+      item.site + " | Target: " +
+      (item.target ? "₹" + item.target : "Not set");
+
+    info.append(name, details);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.className = "tag";
+    del.addEventListener("click", async () => {
+      if (!confirm("এই ফোনটি মুছে ফেলবেন?")) return;
+
+      try {
+        await api("/api/watchlist/" + encodeURIComponent(item.id), {
+          method: "DELETE"
+        });
+        await loadWatchlist();
+      } catch (error) {
+        alert(error.message);
+      }
+    });
+
+    row.append(info, del);
+    list.appendChild(row);
+  });
+}
+
+async function loadWatchlist() {
+  const data = await api("/api/watchlist");
+  items = Array.isArray(data.items) ? data.items : [];
+  render();
+}
+
+document.getElementById("addForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const name = document.getElementById("name").value.trim();
+  const site = document.getElementById("site").value;
+  const url = document.getElementById("url").value.trim();
+  const targetValue = document.getElementById("target").value;
+
+  if (!name || !site || !url) {
+    alert("সব প্রয়োজনীয় তথ্য দিন।");
+    return;
+  }
+
+  try {
+    await api("/api/watchlist", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        site,
+        url,
+        target: targetValue ? Number(targetValue) : null
+      })
+    });
+
+    event.target.reset();
+    await loadWatchlist();
+    alert("ফোনটি সফলভাবে যোগ হয়েছে!");
+  } catch (error) {
+    alert(error.message);
+  }
 });
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
-render();
-</script>
-</body></html>
+
+loadWatchlist().catch(error => {
+  alert("Watchlist লোড হয়নি: " + error.message);
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(console.error);
+  });
+}
