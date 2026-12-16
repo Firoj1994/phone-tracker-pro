@@ -1,0 +1,32 @@
+name: Import Phone Tracker Pro source
+on:
+  push:
+    branches: [full-app-import]
+    paths:
+      - phone-tracker-pro.zip
+      - .github/workflows/import-source.yml
+permissions:
+  contents: write
+jobs:
+  extract:
+    if: "!contains(github.event.head_commit.message, 'Import extracted Phone Tracker Pro source')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: full-app-import
+      - name: Extract source archive
+        run: |
+          test -f phone-tracker-pro.zip
+          mkdir -p app
+          unzip -oq phone-tracker-pro.zip -d /tmp/phone-tracker-import
+          cp -R /tmp/phone-tracker-import/phone-tracker-pro/. app/
+          test -f app/package.json
+          test -f app/server/index.js
+      - name: Commit extracted app
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app
+          git commit -m "Import extracted Phone Tracker Pro source" || exit 0
+          git push
