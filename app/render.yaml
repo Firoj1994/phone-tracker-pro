@@ -3,6 +3,7 @@ services:
   - type: web
     name: phone-tracker-pro
     runtime: docker
+    rootDir: app
     plan: starter
     healthCheckPath: /api/health
     disk: { name: data, mountPath: /data, sizeGB: 1 }
