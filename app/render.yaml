@@ -1,0 +1,23 @@
+# One-click deploy on Render. A persistent disk is required (SQLite lives on it), which needs a paid instance.
+services:
+  - type: web
+    name: phone-tracker-pro
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATA_DIR, value: /data }
+      - { key: TELEGRAM_BOT_TOKEN, sync: false }
+      - { key: TELEGRAM_BOT_USERNAME, sync: false }
+      - { key: FLIPKART_AFFILIATE_ID, sync: false }
+      - { key: FLIPKART_AFFILIATE_TOKEN, sync: false }
+      - { key: AMAZON_CREATORS_CLIENT_ID, sync: false }
+      - { key: AMAZON_CREATORS_CLIENT_SECRET, sync: false }
+      - { key: AMAZON_CREATORS_TOKEN_URL, sync: false }
+      - { key: AMAZON_PARTNER_TAG, sync: false }
+      - { key: CROMA_PROVIDER_URL, sync: false }
+      - { key: CROMA_PROVIDER_KEY, sync: false }
+      - { key: RELIANCE_PROVIDER_URL, sync: false }
+      - { key: RELIANCE_PROVIDER_KEY, sync: false }

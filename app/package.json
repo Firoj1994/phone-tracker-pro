@@ -1,0 +1,14 @@
+{
+  "name": "phone-tracker-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Phone price and stock tracker for India with Telegram alerts. Zero runtime dependencies.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\""
+  }
+}
